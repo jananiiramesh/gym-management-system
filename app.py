@@ -17,6 +17,7 @@ app.config['SESSION_COOKIE_HTTPONLY'] = False
 CORS(app, supports_credentials=True)
 db.init_app(app)
 
+# common login logic
 @app.route('/login', methods=['POST'])
 def login():
     member_id = request.json.get('member_id')
@@ -51,6 +52,7 @@ def login():
     else:
         return jsonify({"success": False, "message": "Invalid credentials"}), 401
 
+# admin access 
 @app.route('/members', methods = ['GET'])
 def view_members():
     print("Current session", session)
@@ -86,34 +88,7 @@ def view_members():
     else:
         return jsonify({"error": "some issue"}), 500
     
-##display instructors as soon as admin clicks on 'instructors' all instructors details need to be fetched
-@app.route('/instructors', methods = ['GET'])
-def view_instructors():
-    if not session.get('role') == 1:
-        return jsonify({"error":"Unauthorized access"}), 403
-
-    query = text("""
-    SELECT
-        instructor_id, name, specialization, years_of_experience, gender
-    FROM Instructor 
-    """)
-    result = db.session.execute(query).fetchall()
-
-    if result:
-        instructors = [
-        {
-            "instructor_id": row[0],
-            "name": row[1],
-            "specialization": row[2],
-            "years_of_experience": row[3],
-            "gender": row[4]
-        }
-        for row in result
-        ]
-        return jsonify(instructors), 200
-    else:
-        return jsonify({"error": "some issue"}), 500
-
+# admin access
 ##lets only Admin add a new member, take in member details and add into db
 @app.route('/members/add_member', methods=['POST'])
 def add_member():
@@ -143,7 +118,8 @@ def add_member():
         return jsonify({"message":"member added successfully"}), 201
     else:
         return jsonify({"mesage":"an error occured"}), 500
-
+    
+# admin access
 ##lets only Admin remove a member, based on his/her member_id
 @app.route('/members/remove_member', methods=['POST'])
 def remove_member():
@@ -168,6 +144,36 @@ def remove_member():
     else:
         return jsonify({"mesage":"an error occured"}), 500
 
+# admin access    
+##display instructors as soon as admin clicks on 'instructors' all instructors details need to be fetched
+@app.route('/instructors', methods = ['GET'])
+def view_instructors():
+    if not session.get('role') == 1:
+        return jsonify({"error":"Unauthorized access"}), 403
+
+    query = text("""
+    SELECT
+        instructor_id, name, specialization, years_of_experience, gender
+    FROM Instructor 
+    """)
+    result = db.session.execute(query).fetchall()
+
+    if result:
+        instructors = [
+        {
+            "instructor_id": row[0],
+            "name": row[1],
+            "specialization": row[2],
+            "years_of_experience": row[3],
+            "gender": row[4]
+        }
+        for row in result
+        ]
+        return jsonify(instructors), 200
+    else:
+        return jsonify({"error": "some issue"}), 500
+
+# admin action
 ##lets only Admin add a new instructor, with all the details
 @app.route('/instructors/add_instructors', methods = ['POST'])
 def add_instructor():
@@ -194,7 +200,8 @@ def add_instructor():
         return jsonify({"message":"instructor added successfully"}), 201
     else:
         return jsonify({"message":"an error occurred"}), 500
-    
+
+# admin action    
 ##lets only Admin remove an instructor, based on his/her id
 @app.route('/instructors/remove_instructors', methods = ['POST'])
 def remove_instructor():
@@ -216,6 +223,134 @@ def remove_instructor():
     else:
         return jsonify({"message":"an error occurred"}), 500
     
+# admin action    
+@app.route('/gym_equipment', methods = ['GET'])
+def view_gym_equipment():
+    if not session.get('role') == 1:
+        return jsonify({"error":"Unauthorized access"}), 403
+
+    query = text("""
+    SELECT 
+        name, equipment_status
+    FROM Equipment
+    """)
+    result = db.session.execute(query).fetchall()
+
+    if result:
+        equipment = [
+        {
+            "name": row[0],
+            "equipment_status": row[1],
+        }
+        for row in result
+        ]
+        return jsonify(equipment), 200
+    else:
+        return jsonify({"error": "some issue"}), 500
+    
+# admin_action  
+@app.route('/gym_equipment/add', methods = ['POST'])
+def add_gym_equipment():
+    if not session.get('role') == 1:
+        return jsonify({"error":"Unauthorized access"}), 403
+
+    name = request.json.get("name")
+    equipment_status = request.json.get("equipment_status")
+
+    query = text("""
+    INSERT INTO Equipment (name, equipment_status)
+    VALUES (:name, :equipment_status)
+    """)
+
+    params = {
+        "name": name,
+        "equipment_status": equipment_status
+    }
+
+    result = execute_sql(query, params)
+
+    if result:
+        return jsonify({"message":"equipment added successfully"}), 200
+    else:
+        return jsonify({"message":"equipment couldn't be added"}), 500
+
+# admin action   
+@app.route('/gym_equipment/remove', methods = ['POST'])
+def remove_gym_equipment():
+    if not session.get('role') == 1:
+        return jsonify({"error":"Unauthorized access"}), 403
+
+    name = request.json.get("name")
+
+    query = text("""
+    DELETE FROM Equipment
+    WHERE name = :name
+    """)
+
+    params = {
+        "name": name,
+    }
+
+    result = execute_sql(query, params)
+
+    if result:
+        return jsonify({"message":"equipment removed successfully"}), 200
+    else:
+        return jsonify({"message":"equipment couldn't be removed"}), 500
+    
+# admin action   
+@app.route('/membership/modify', methods = ['GET'])
+def modify_membership():
+    if not session.get('role') == 1:
+        return jsonify({"error":"Unauthorized access"}), 403
+    
+    data = request.get_json()
+
+    query = text("""
+    UPDATE Membership
+    SET end_date = :end_date
+    WHERE member_id = :member_id
+    """)
+
+    params = {
+        "member_id": data["member_id"]
+    }
+    result = db.session.execute(query, params).fetchall()
+
+    if result:
+        return jsonify({"message":"success"}), 201
+    else:
+        return jsonify({"mesage":"failed!!"}), 500
+    
+# admin action
+@app.route('/schedules', methods=['GET'])
+def view_all_schedules():
+    if not session.get('role') == 1:
+        return jsonify({"error":"Unauthorized access"}), 403
+
+    query = text("""
+    SELECT instructor_id, member_id, start_time, end_time
+    FROM Schedule
+    WHERE day = DAYNAME(CURDATE());
+    """)
+
+    result = db.session.execute(query).fetchall()
+
+    if result:
+        schedule = [
+        {
+            "instructor_id": row[0],
+            "member_id": row[1],
+            "start-time": row[2],
+            "end-time": row[3]
+        }
+        for row in result
+        ]
+        return jsonify(schedule), 200
+    else:
+        return jsonify({"error": "some issue"}), 500
+
+# user action   
 @app.route('/diet_plan', methods = ['GET'])
 def view_diet_plan():
     if not session.get('role') == 2:
@@ -257,7 +392,8 @@ def view_diet_plan():
         return jsonify(diet_plan), 200
     else:
         return jsonify({"error": "some issue"}), 500
-    
+
+# instructor action    
 @app.route('/diet_plan/modify', methods = ['GET'])
 def modify_diet_plan():
     if not session.get('role') == 3:
@@ -283,79 +419,8 @@ def modify_diet_plan():
         return jsonify({"message":"success"}), 201
     else:
         return jsonify({"mesage":"failed!!"}), 500
-    
-@app.route('/gym_equipment', methods = ['GET'])
-def view_gym_equipment():
-    if not session.get('role') == 1:
-        return jsonify({"error":"Unauthorized access"}), 403
 
-    query = text("""
-    SELECT 
-        name, equipment_status
-    FROM Equipment
-    """)
-    result = db.session.execute(query).fetchall()
-
-    if result:
-        equipment = [
-        {
-            "name": row[0],
-            "equipment_status": row[1],
-        }
-        for row in result
-        ]
-        return jsonify(equipment), 200
-    else:
-        return jsonify({"error": "some issue"}), 500
-    
-@app.route('/gym_equipment/add', methods = ['POST'])
-def add_gym_equipment():
-    if not session.get('role') == 1:
-        return jsonify({"error":"Unauthorized access"}), 403
-
-    name = request.json.get("name")
-    equipment_status = request.json.get("equipment_status")
-
-    query = text("""
-    INSERT INTO Equipment (name, equipment_status)
-    VALUES (:name, :equipment_status)
-    """)
-
-    params = {
-        "name": name,
-        "equipment_status": equipment_status
-    }
-
-    result = execute_sql(query, params)
-
-    if result:
-        return jsonify({"message":"equipment added successfully"}), 200
-    else:
-        return jsonify({"message":"equipment couldn't be added"}), 500
-    
-@app.route('/gym_equipment/remove', methods = ['POST'])
-def remove_gym_equipment():
-    if not session.get('role') == 1:
-        return jsonify({"error":"Unauthorized access"}), 403
-
-    name = request.json.get("name")
-
-    query = text("""
-    DELETE FROM Equipment
-    WHERE name = :name
-    """)
-
-    params = {
-        "name": name,
-    }
-
-    result = execute_sql(query, params)
-
-    if result:
-        return jsonify({"message":"equipment removed successfully"}), 200
-    else:
-        return jsonify({"message":"equipment couldn't be removed"}), 500
-    
+# user action   
 @app.route('/membership', methods = ['GET'])
 def view_membership():
     if not session.get('role') == 2:
@@ -384,30 +449,8 @@ def view_membership():
         return jsonify(membership), 200
     else:
         return jsonify({"error": "some issue"}), 500
-    
-@app.route('/membership/modify', methods = ['GET'])
-def modify_membership():
-    if not session.get('role') == 1:
-        return jsonify({"error":"Unauthorized access"}), 403
-    
-    data = request.get_json()
 
-    query = text("""
-    UPDATE Membership
-    SET end_date = :end_date
-    WHERE member_id = :member_id
-    """)
-
-    params = {
-        "member_id": data["member_id"]
-    }
-    result = db.session.execute(query, params).fetchall()
-
-    if result:
-        return jsonify({"message":"success"}), 201
-    else:
-        return jsonify({"mesage":"failed!!"}), 500
-
+# user action
 @app.route('/payments', methods = ['GET'])
 def view_payment():
     if not session.get('role') == 2:
@@ -437,33 +480,7 @@ def view_payment():
     else:
         return jsonify({"error": "some issue"}), 500
 
-@app.route('/schedules', methods=['GET'])
-def view_all_schedules():
-    if not session.get('role') == 1:
-        return jsonify({"error":"Unauthorized access"}), 403
-
-    query = text("""
-    SELECT instructor_id, member_id, start_time, end_time
-    FROM Schedule
-    WHERE day = DAYNAME(CURDATE());
-    """)
-
-    result = db.session.execute(query).fetchall()
-
-    if result:
-        schedule = [
-        {
-            "instructor_id": row[0],
-            "member_id": row[1],
-            "start-time": row[2],
-            "end-time": row[3]
-        }
-        for row in result
-        ]
-        return jsonify(schedule), 200
-    else:
-        return jsonify({"error": "some issue"}), 500
-    
+#user action   
 @app.route('/workout_plan', methods = ['GET'])
 def view_workout_plan():
     if not session.get('role') == 2:
